@@ -1,0 +1,5 @@
+@BotFather - бот для создания всех ботов
+имя: Mavr test 1
+логин: Mavr_test_bot
+t.me/Mavr_test_bot
+токен: 8576510575:AAHGHRM3TwbPolwwAZjxJjiWrwXjsheZB28
