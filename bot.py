@@ -1,4 +1,7 @@
-from telegram import Update, BotCommand
+import os
+import sys
+
+from telegram import BotCommand, InputFile, Update
 from telegram.ext import Application, CommandHandler, ConversationHandler, MessageHandler, filters, ContextTypes
 from sales_db import (
     init_database,
@@ -9,8 +12,15 @@ from sales_db import (
     delete_sale
 )
 
-# Токен бота (получи его у @BotFather в Telegram)
-BOT_TOKEN = "8576510575:AAHGHRM3TwbPolwwAZjxJjiWrwXjsheZB28"
+def _token():
+    token = os.getenv("BOT_TOKEN")
+    if not token or not token.strip():
+        print(
+            "Ошибка: задайте переменную окружения BOT_TOKEN (токен от @BotFather).",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    return token.strip()
 
 # Состояния для диалога добавления продажи
 PRICE, QUANTITY = range(2)
@@ -47,7 +57,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/delete - Удалить запись (бот запросит ID записи)\n"
         "/stats - Показать общую статистику: количество продаж, выручку и прибыль\n"
         "/last [n] - Показать последние продажи (по умолчанию 5, максимум 20)\n"
-        "/export - Выгрузить все данные из базы в Excel файл на сервере"
+        "/export — выгрузить данные в Excel (файл придёт в этот чат)"
     )
     await update.message.reply_text(message)
 
@@ -206,19 +216,17 @@ async def export_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Обработчик команды /export - экспорт в Excel"""
     try:
         result = export_to_excel()
-        
-        if result['success']:
-            message = (
-                f"✅ {result['message']}\n"
-                f"📊 Всего записей: {result['count']}\n"
-                f"📁 Файл: {result['filename']}\n\n"
-                "💡 Файл сохранён на сервере. Для скачивания используйте консольную программу."
+
+        if result["success"]:
+            path = result["filename"]
+            caption = f"✅ {result['message']}\n📊 Записей: {result['count']}"
+            await update.message.reply_document(
+                document=InputFile(path),
+                caption=caption,
             )
         else:
-            message = f"❌ {result['message']}"
-        
-        await update.message.reply_text(message)
-        
+            await update.message.reply_text(f"❌ {result['message']}")
+
     except Exception as e:
         await update.message.reply_text(f"❌ Ошибка при экспорте: {str(e)}")
 
@@ -326,8 +334,7 @@ async def post_init(app: Application):
 def main():
     """Главная функция - запускает бота"""
     try:
-        # Создаём приложение бота
-        app = Application.builder().token(BOT_TOKEN).post_init(post_init).build()
+        app = Application.builder().token(_token()).post_init(post_init).build()
         
         # Регистрируем обработчики команд
         app.add_handler(CommandHandler("start", start_command))
